@@ -89,3 +89,23 @@
 - **Değişiklikler commit/push edilmedi**; inceleme için bırakıldı.
 - **Not:** Görünüm 360/768/1280 px'de tarayıcıda ayrıca kontrol edilmedi;
   yalnızca kart/tablo ve medya sınıfı desenine uyuldu.
+
+## 2026-12-30 — README: yapılanlar ve bekleyenler güncellendi
+
+### Adım 1: Plan ve doğrulama
+
+- **Plan:** Önce README'nin Excel aktarımını hâlâ bekleyenler arasında gösterdiği kontrol edilir; rotalar, servis ve kontrolörden gerçek durum doğrulanır. Sonra README'de Excel aktarımı mevcut yeteneklere alınır, bekleyenler `AGENTS.md` aşamalarına göre sadeleştirilir ve günlüğe eklenir. Commit atılmaz.
+- **Kontrol edilenler:** `README.md`, `AGENTS.md`, `routes/web.php`, `app/Services/ProductImportService.php`, `app/Http/Controllers/ProductImportController.php`.
+- **Değişen dosyalar:** `README.md`, `docs/islem-gunlugu.md`.
+- **Komutlar / sonuçlar:**
+  - `git status --short` → temiz çalışma alanı.
+  - `git log --oneline -8` → son commit `8d3032c` (Excel aktarımı).
+  - Rota kontrolü: `products/import`, `products/import/template`, `products/import/preview` ve onay rotası `auth` altında mevcut.
+  - Servis kontrolü: önizleme satır bazında doğrulama yapar; onay yalnızca geçerli satırları aktarır; açılış stoğu `StockService` üzerinden `opening_stock` / `excel_import` olarak yazılır.
+- **Not:** README yalnızca dokümantasyon değişikliği olduğu için test çalıştırılmadı.
+
+### Adım 2: README ve günlük güncellemesi
+
+- **README:** "Excel'den ürün aktarımı" mevcut yeteneklere eklendi; şablon, önizleme, satır bazında hata listesi, metin SKU/barkod ve tekrar yüklemede stok artmaması belirtildi. Bekleyenler listesinden çıkarıldı ve 1. aşamanın tamamlandığı yazıldı. Teknoloji satırına maatwebsite/excel eklendi.
+- **Değişen dosyalar:** `README.md`, `docs/islem-gunlugu.md`.
+- **Komutlar / sonuçlar:** Bu adımın doğrulaması `git diff -- README.md docs/islem-gunlugu.md` ve `git status --short` ile yapılır. Commit atılmaz.

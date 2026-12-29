@@ -34,19 +34,26 @@ Tek mağazalık stok, sipariş ve paketleme uygulaması. Arayüz Türkçe; kod v
 - Ürün ekranında elle stok giriş/çıkış ve son hareketlerin geçmişi görüntülenir.
 - Çift tıklamaya karşı her form gösteriminde yeni bir idempotency anahtarı kullanılır.
 
+### Excel'den ürün aktarımı
+
+- İndirilebilir Excel şablonu (maatwebsite/excel).
+- Yüklemede önce önizleme gösterilir; hatalar satır bazında listelenir. Önizleme sırasında hiçbir kayıt oluşmaz.
+- Onaydan sonra yalnızca geçerli satırlar aktarılır; dosyada veya veritabanında mükerrer SKU/barkod satırları hatalı sayılır.
+- SKU ve barkod metin olarak okunur; baştaki sıfırlar korunur.
+- Açılış stoğu yalnızca `StockService` üzerinden `opening_stock` hareketi olarak yazılır. Aynı dosyanın ikinci yüklemesinde ürünler mevcut sayıldığı için stok tekrar artmaz.
+
 ### Arayüz ve altyapı
 
 - Mobil öncelikli, 360, 768 ve 1280 px genişliklerde kontrol edilen arayüz.
 - Dar ekranda ürünler kart görünümünde; dokunma hedefleri en az 44×44 px, form yazıları en az 16 px.
-- Laravel 13, PHP 8.3+, PostgreSQL, Blade + Livewire 4 + Tailwind CSS, Pest.
+- Laravel 13, PHP 8.3+, PostgreSQL, Blade + Livewire 4 + Tailwind CSS, Pest ve maatwebsite/excel.
 - Docker Compose ile `app`, `queue`, `scheduler`, `db`, `db-test` ve `caddy` servisleri; Caddy üzerinden HTTPS.
 - Arka plan işleri için Laravel Queue (database sürücüsü).
 
 ## Henüz yapılmadı
 
-Aşağıdakiler `AGENTS.md` planındaki sonraki görevlerdir; bu README'de mevcut özellik sayılmaz:
+1. aşama tamamlandı: iskelet, giriş, ürün yönetimi, stok hareketleri ve Excel'den ürün aktarımı. Aşağıdakiler `AGENTS.md` planındaki sonraki görevlerdir; bu README'de mevcut özellik sayılmaz:
 
-- Excel'den ürün aktarımı
 - Barkod okutma, barkod etiketi ve paketleme ekranı
 - Video kaydı, arama ve otomatik silme
 - Pazaryeri entegrasyonları: Trendyol (önce okuma, sonra stok gönderme), ardından Hepsiburada ve n11
