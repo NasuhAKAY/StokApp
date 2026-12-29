@@ -1,0 +1,10 @@
+# Telefon kamerası için HTTPS şart (AGENTS.md).
+# Yerel geliştirmede APP_URL'deki host adını kullanın; varsayılan: stokapp.test
+{$APP_URL_HOST:stokapp.test} {
+    encode gzip
+
+    root * /var/www/html/public
+    php_fastcgi app:9000
+
+    file_server
+}
