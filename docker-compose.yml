@@ -7,10 +7,17 @@ services:
     volumes:
       - .:/var/www/html
     environment:
+      DB_CONNECTION: pgsql
       DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-stokapp}
+      DB_USERNAME: ${DB_USERNAME:-stokapp}
+      DB_PASSWORD: ${DB_PASSWORD:-stokapp}
       QUEUE_CONNECTION: database
     depends_on:
       db:
+        condition: service_healthy
+      db-test:
         condition: service_healthy
 
   queue:
@@ -21,7 +28,12 @@ services:
     volumes:
       - .:/var/www/html
     environment:
+      DB_CONNECTION: pgsql
       DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-stokapp}
+      DB_USERNAME: ${DB_USERNAME:-stokapp}
+      DB_PASSWORD: ${DB_PASSWORD:-stokapp}
       QUEUE_CONNECTION: database
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--backoff=10"]
     depends_on:
@@ -36,10 +48,39 @@ services:
     volumes:
       - .:/var/www/html
     environment:
+      DB_CONNECTION: pgsql
       DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-stokapp}
+      DB_USERNAME: ${DB_USERNAME:-stokapp}
+      DB_PASSWORD: ${DB_PASSWORD:-stokapp}
+      QUEUE_CONNECTION: database
     command: ["php", "artisan", "schedule:work"]
     depends_on:
       db:
+        condition: service_healthy
+
+  # "docker compose up -d" ile başlamaz; yalnızca:
+  #   docker compose --profile tests run --rm tests
+  # ile çalıştırılır. Yalnızca db-test'e bağlanır, ana DB'ye dokunmaz.
+  tests:
+    profiles: ["tests"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: db-test
+      DB_PORT: 5432
+      DB_DATABASE: stokapp_test
+      DB_USERNAME: ${DB_USERNAME:-stokapp}
+      DB_PASSWORD: ${DB_PASSWORD:-stokapp}
+    command: ["php", "vendor/bin/pest", "--colors=always"]
+    depends_on:
+      db-test:
         condition: service_healthy
 
   db:
@@ -47,7 +88,8 @@ services:
     environment:
       POSTGRES_DB: ${DB_DATABASE:-stokapp}
       POSTGRES_USER: ${DB_USERNAME:-stokapp}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+      # Boş şifre postgres image'ında başlatmayı engeller; yalnızca yerel dev.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-stokapp}
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -58,8 +100,25 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
 
+  # Testler ana veritabanına dokunmaz: phpunit.xml bu servisi kullanır.
+  db-test:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: stokapp_test
+      POSTGRES_USER: ${DB_USERNAME:-stokapp}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-stokapp}
+    volumes:
+      - db-test-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-stokapp} -d stokapp_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   caddy:
     image: caddy:2-alpine
+    environment:
+      APP_URL_HOST: ${APP_URL_HOST:-localhost}
     ports:
       - "80:80"
       - "443:443"
@@ -72,5 +131,6 @@ services:
 
 volumes:
   db-data:
+  db-test-data:
   caddy-data:
   caddy-config:

@@ -1,7 +1,10 @@
 <?php
 
-it('returns a successful response on the home page', function () {
-    $this->get('/')
+use App\Models\User;
+
+it('returns a successful response on the home page for authenticated users', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/')
         ->assertOk()
         ->assertSee('StokApp')
         ->assertSee('Tek mağazalık stok');
