@@ -1,58 +1,78 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# StokApp
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Tek mağazalık stok, sipariş ve paketleme uygulaması. Arayüz Türkçe; kod ve tablo adları İngilizce.
 
-## About Laravel
+## Şu an mevcut yetenekler
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### Giriş ve güvenlik
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Giriş/çıkış ekranı; giriş yapmadan korunan sayfalar oturum ister.
+- Herkese açık kayıt sayfası yok. Kullanıcılar yalnızca Artisan komutuyla oluşturulur:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+  ```bash
+  php artisan user:create --name="Mağaza Sahibi" --email="ornek@stokapp.test" --password="güvenli-şifre"
+  ```
 
-## Learning Laravel
+- Hatalı giriş denemeleri e-posta + IP başına 60 saniyede en fazla 5 ile sınırlanır; aşım durumunda `429` ve `Retry-After` döndürülür.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Ürün yönetimi
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Ürün listeleme, ekleme ve düzenleme.
+- Ad, SKU ve barkod üzerinde arama (Livewire bileşeni; sonuçlar sayfalı).
+- `sku` ve `barcode` benzersizdir.
+- Barkod metin olarak saklanır; baştaki sıfırlar korunur.
+- Stok hareketi olan ürün silinemez.
+- Ürün tablosuna stok sütunu eklenmez; stok hareketlerinden hesaplanır.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### Stok hareketleri
 
-## Agentic Development
+- `stock_movements` kaydı tek giriş noktası olan `App\Services\StockService::record()` ile oluşturulur.
+- Miktar tam sayı ve sıfırdan farklı olmalıdır.
+- Mevcut stok `SUM(qty)` ile hesaplanır.
+- Kayıtlar güncellenemez ve silinemez; PostgreSQL trigger'ları bunu veritabanı seviyesinde de zorlar.
+- Aynı `(ref_type, ref_id, product_id, reason)` ikinci kez gelirse stok tekrar değişmez.
+- Ürün ekranında elle stok giriş/çıkış ve son hareketlerin geçmişi görüntülenir.
+- Çift tıklamaya karşı her form gösteriminde yeni bir idempotency anahtarı kullanılır.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Arayüz ve altyapı
+
+- Mobil öncelikli, 360, 768 ve 1280 px genişliklerde kontrol edilen arayüz.
+- Dar ekranda ürünler kart görünümünde; dokunma hedefleri en az 44×44 px, form yazıları en az 16 px.
+- Laravel 13, PHP 8.3+, PostgreSQL, Blade + Livewire 4 + Tailwind CSS, Pest.
+- Docker Compose ile `app`, `queue`, `scheduler`, `db`, `db-test` ve `caddy` servisleri; Caddy üzerinden HTTPS.
+- Arka plan işleri için Laravel Queue (database sürücüsü).
+
+## Henüz yapılmadı
+
+Aşağıdakiler `AGENTS.md` planındaki sonraki görevlerdir; bu README'de mevcut özellik sayılmaz:
+
+- Excel'den ürün aktarımı
+- Barkod okutma, barkod etiketi ve paketleme ekranı
+- Video kaydı, arama ve otomatik silme
+- Pazaryeri entegrasyonları: Trendyol (önce okuma, sonra stok gönderme), ardından Hepsiburada ve n11
+- İade ekranı, raporlar, kesinti/komisyon raporu ve yedekleme
+
+## Kurulum
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
+docker compose up -d --build
+docker compose exec app php artisan migrate --force
+docker compose exec app php artisan user:create --name="Mağaza Sahibi" --email="ornek@stokapp.test" --password="güvenli-şifre"
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Uygulama, Caddy üzerinden HTTPS ile `https://localhost` adresinden açılır.
 
-## Contributing
+## Testler
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Testler ana veritabanına dokunmaz; ayrı `stokapp_test` PostgreSQL veritabanında çalışır:
 
-## Code of Conduct
+```bash
+docker compose --profile tests run --rm tests
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Geliştirme notları
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Her görev, testleri geçmeden bitmiş sayılmaz.
+- Stok hareketleri yalnızca `StockService` üzerinden yazılır.
+- `stock_movements` satırları güncellenmez ve silinmez.
