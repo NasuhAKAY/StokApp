@@ -1,25 +1,12 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config('app.name', 'StokApp') }}</title>
-    @livewireStyles
-</head>
-<body class="font-sans antialiased">
-    <main class="mx-auto flex min-h-screen max-w-md flex-col items-start justify-center gap-4 px-6 py-10">
-        <h1 class="text-2xl font-semibold">{{ config('app.name', 'StokApp') }}</h1>
-        <p>Tek mağazalık stok, sipariş ve paketleme uygulaması.</p>
-        <p class="text-sm text-gray-600">İskelet hazır. Ürün ekranları 1. aşamanın sonraki görevlerinde eklenecek.</p>
+<x-layouts.app>
+    <h1 class="m-0 text-2xl leading-tight font-semibold md:text-3xl">{{ config('app.name', 'StokApp') }}</h1>
+    <p class="mt-2 mb-5 text-base text-gray-600">Tek mağazalık stok, sipariş ve paketleme uygulaması.</p>
 
-        @if (auth()->check())
-            <p>{{ auth()->user()->name }} olarak giriş yaptınız.</p>
-            <form method="post" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit">Çıkış Yap</button>
-            </form>
-        @endif
-    </main>
-    @livewireScripts
-</body>
-</html>
+    @if (auth()->check())
+        <p class="mb-5 text-base">{{ auth()->user()->name }} olarak giriş yaptınız.</p>
+    @endif
+
+    <p class="m-0">
+        <a href="{{ route('products.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-4 py-3 text-base font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-800">Ürünleri Görüntüle</a>
+    </p>
+</x-layouts.app>

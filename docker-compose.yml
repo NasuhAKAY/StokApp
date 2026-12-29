@@ -124,6 +124,9 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Statik dosyalar (public/build) Caddy tarafından servis edilsin;
+      # mount olmadan root boş kalıp her istek PHP'ye düşüyordu.
+      - .:/var/www/html:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
