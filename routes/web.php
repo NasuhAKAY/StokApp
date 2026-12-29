@@ -17,5 +17,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('products', ProductController::class)
         ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
 
+    Route::post('products/{product}/stock-adjustments', [ProductController::class, 'storeStockAdjustment'])
+        ->name('products.stock-adjustments.store');
+
     Route::post('logout', [AuthController::class, 'destroy'])->name('logout');
 });

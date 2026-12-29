@@ -3,9 +3,11 @@
 use App\Livewire\Products\Index;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\StockService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -238,38 +240,16 @@ it('deletes a product without stock movements', function () {
 it('does not delete a product that has stock movements', function () {
     $product = Product::factory()->create();
 
-    // stock_movements tablosu stok hareketleri görevinde eklenecek;
-    // bu test, tablo geldiğinde silme korumasının devreye girdiğini kanıtlar.
-    Schema::create('stock_movements', function ($table) {
-        $table->id();
-        $table->foreignId('product_id')->constrained()->restrictOnDelete();
-        $table->integer('qty');
-        $table->string('reason');
-        $table->string('ref_type')->nullable();
-        $table->string('ref_id')->nullable();
-        $table->timestamps();
-    });
+    app(StockService::class)->record($product, 10, 'opening', 'manual_adjustment', (string) Str::uuid());
 
-    try {
-        DB::table('stock_movements')->insert([
-            'product_id' => $product->id,
-            'qty' => 10,
-            'reason' => 'opening',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+    $this->actingAs($this->user)
+        ->delete(route('products.destroy', $product))
+        ->assertRedirect(route('products.index'))
+        ->assertSessionHas('error');
 
-        $this->actingAs($this->user)
-            ->delete(route('products.destroy', $product))
-            ->assertRedirect(route('products.index'))
-            ->assertSessionHas('error');
+    $this->assertDatabaseHas('products', ['id' => $product->id]);
 
-        $this->assertDatabaseHas('products', ['id' => $product->id]);
-
-        expect($product->fresh()->delete())->toBeFalse();
-    } finally {
-        Schema::dropIfExists('stock_movements');
-    }
+    expect($product->fresh()->delete())->toBeFalse();
 });
 
 it('stores the barcode as text and has no stock column on products', function () {

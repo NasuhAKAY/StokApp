@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -36,7 +38,48 @@ class ProductController extends Controller
     {
         return view('products.edit', [
             'product' => $product,
+            'stock' => $product->stock(),
+            'movements' => $product->stockMovements()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(50)
+                ->get(),
         ]);
+    }
+
+    public function storeStockAdjustment(Request $request, Product $product, StockService $stockService): RedirectResponse
+    {
+        // Ürün formunun hatalarıyla karışmasın diye ayrı bir hata torbası kullan.
+        $validator = Validator::make($request->all(), [
+            'type' => ['required', 'in:stock_in,stock_out'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            // Her form gösteriminde üretilen tek seferlik anahtar; çift tıklama
+            // aynı anahtarla tekrar geldiğinde StockService kayıt oluşturmaz.
+            'idempotency_key' => ['required', 'uuid'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator, 'stock')->withInput();
+        }
+
+        $validated = $validator->validated();
+        $qty = $validated['type'] === 'stock_in'
+            ? (int) $validated['quantity']
+            : -(int) $validated['quantity'];
+
+        $stockService->record(
+            $product,
+            $qty,
+            $validated['type'],
+            'manual_adjustment',
+            $validated['idempotency_key'],
+        );
+
+        $message = $validated['type'] === 'stock_in' ? 'Stok girişi kaydedildi.' : 'Stok çıkışı kaydedildi.';
+
+        return redirect()
+            ->route('products.edit', $product)
+            ->with('success', $message.' Mevcut stok: '.$product->stock().'.');
     }
 
     public function update(Request $request, Product $product): RedirectResponse

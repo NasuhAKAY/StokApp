@@ -6,8 +6,7 @@ use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['sku', 'barcode', 'name', 'image_url', 'sale_price'])]
 class Product extends Model
@@ -25,23 +24,25 @@ class Product extends Model
         ];
     }
 
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
     /**
-     * Ürünün stok hareketi var mı?
-     *
-     * stock_movements tablosu 1. aşamanın stok hareketleri görevinde
-     * eklenecek; tablo yokken silme serbesttir, tablo gelince koruma
-     * otomatik olarak devreye girer. Stok, ürün tablosunda değil
-     * SUM(stock_movements.qty) ile hesaplanır.
+     * Ürünün stok hareketi var mı? FK RESTRICT de aynı korumayı veritabanında zorlar.
      */
     public function hasStockMovements(): bool
     {
-        if (! Schema::hasTable('stock_movements')) {
-            return false;
-        }
+        return $this->stockMovements()->exists();
+    }
 
-        return DB::table('stock_movements')
-            ->where('product_id', $this->id)
-            ->exists();
+    /**
+     * Mevcut stok: SUM(stock_movements.qty). Stok ürün tablosunda tutulmaz.
+     */
+    public function stock(): int
+    {
+        return (int) $this->stockMovements()->sum('qty');
     }
 
     /**
