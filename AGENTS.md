@@ -82,3 +82,10 @@ Saklama süresi `VIDEO_RETENTION_DAYS` (varsayılan 90).
 ## Çalışma şekli
 - Her seferinde tek küçük görev. Önce kısa plan, sonra kod, sonra test.
 - Testler geçmeden görev bitmiş sayılmaz.
+
+## Görünürlük
+- Başlamadan önce plan yazılır (neler yapılacak, sırayla).
+- `docs/islem-gunlugu.md` dosyasına çalışırken adım adım ekleme yapılır:
+  tarih, ne yapıldığı, değişen dosyalar, çalıştırılan komutlar ve sonuçları.
+- Günlüğe şifre, anahtar veya müşteri verisi yazılmaz.
+- Görev sonunda commit atılmaz; değişiklikler kullanıcı incelemesi için bırakılır.

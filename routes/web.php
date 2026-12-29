@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductImportController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -13,6 +14,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/', function () {
         return view('welcome');
     })->name('home');
+
+    Route::get('products/import', [ProductImportController::class, 'index'])->name('products.import.index');
+    Route::get('products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
+    Route::post('products/import/preview', [ProductImportController::class, 'preview'])->name('products.import.preview');
+    Route::get('products/import/preview/{token}', [ProductImportController::class, 'showPreview'])->name('products.import.preview.show');
+    Route::post('products/import/preview/{token}/confirm', [ProductImportController::class, 'confirm'])->name('products.import.preview.confirm');
 
     Route::resource('products', ProductController::class)
         ->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);

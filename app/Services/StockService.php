@@ -40,44 +40,72 @@ class StockService
             throw new InvalidArgumentException('reason, ref_type and ref_id must not be empty.');
         }
 
-        return DB::transaction(function () use ($productId, $qty, $reason, $refType, $refId): StockMovement {
-            // Aynı ürün için eşzamanlı istekleri serialize et.
-            Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
+        try {
+            return $this->attempt($productId, $qty, $reason, $refType, $refId);
+        } catch (QueryException $e) {
+            // Benzersiz indeks yarışını yakala. Yakalama, DB::transaction'ın
+            // DIŞINDA olmalı: PostgreSQL'de hata sonrası işlem, savepoint'e
+            // dönülmeden sorgu kabul etmez (25P02). Dışarıda yakalanınca
+            // iç transaction savepoint'e geri sarılmış olur; dışarıda açık
+            // bir transaction varsa bozulmadan devam edebilir.
+            if (! $this->isUniqueViolation($e)) {
+                throw $e;
+            }
 
-            $existing = StockMovement::query()
-                ->where('ref_type', $refType)
-                ->where('ref_id', $refId)
-                ->where('product_id', $productId)
-                ->where('reason', $reason)
-                ->first();
+            $existing = $this->findExisting($productId, $reason, $refType, $refId);
 
             if ($existing !== null) {
                 return $existing;
             }
 
+            // Kazanan işlem geri alınmış olabilir: bir kez daha dene.
             try {
-                return StockMovement::create([
-                    'product_id' => $productId,
-                    'qty' => $qty,
-                    'reason' => $reason,
-                    'ref_type' => $refType,
-                    'ref_id' => $refId,
-                    'created_at' => now(),
-                ]);
-            } catch (QueryException $e) {
-                // Benzersiz indeks yarışını yakala: kayıt zaten oluşmuşsa onu döndür.
-                if ($this->isUniqueViolation($e)) {
-                    return StockMovement::query()
-                        ->where('ref_type', $refType)
-                        ->where('ref_id', $refId)
-                        ->where('product_id', $productId)
-                        ->where('reason', $reason)
-                        ->firstOrFail();
+                return $this->attempt($productId, $qty, $reason, $refType, $refId);
+            } catch (QueryException $retryException) {
+                if ($this->isUniqueViolation($retryException)) {
+                    $existing = $this->findExisting($productId, $reason, $refType, $refId);
+
+                    if ($existing !== null) {
+                        return $existing;
+                    }
                 }
 
-                throw $e;
+                throw $retryException;
             }
+        }
+    }
+
+    private function attempt(int $productId, int $qty, string $reason, string $refType, string $refId): StockMovement
+    {
+        return DB::transaction(function () use ($productId, $qty, $reason, $refType, $refId): StockMovement {
+            // Aynı ürün için eşzamanlı istekleri serialize et.
+            Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
+
+            $existing = $this->findExisting($productId, $reason, $refType, $refId);
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            return StockMovement::create([
+                'product_id' => $productId,
+                'qty' => $qty,
+                'reason' => $reason,
+                'ref_type' => $refType,
+                'ref_id' => $refId,
+                'created_at' => now(),
+            ]);
         });
+    }
+
+    private function findExisting(int $productId, string $reason, string $refType, string $refId): ?StockMovement
+    {
+        return StockMovement::query()
+            ->where('ref_type', $refType)
+            ->where('ref_id', $refId)
+            ->where('product_id', $productId)
+            ->where('reason', $reason)
+            ->first();
     }
 
     /**
@@ -96,8 +124,15 @@ class StockService
 
     private function isUniqueViolation(QueryException $e): bool
     {
+        if ($e instanceof \Illuminate\Database\UniqueConstraintViolationException) {
+            return true;
+        }
+
+        $pdoCode = $e->errorInfo[0] ?? null;
+
         // PostgreSQL: unique_violation (23505). SQLite: 23000.
-        return $e->getCode() === '23505' || str_contains($e->getMessage(), '23505')
+        return $pdoCode === '23505' || $pdoCode === '23000'
+            || $e->getCode() === '23505' || str_contains($e->getMessage(), '23505')
             || str_contains($e->getMessage(), 'UNIQUE constraint failed');
     }
 }
