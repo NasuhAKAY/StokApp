@@ -41,6 +41,14 @@ Tek mağazalık stok, sipariş ve paketleme uygulaması. Arayüz Türkçe; kod v
 - Onaydan sonra yalnızca geçerli satırlar aktarılır; dosyada veya veritabanında mükerrer SKU/barkod satırları hatalı sayılır.
 - SKU ve barkod metin olarak okunur; baştaki sıfırlar korunur.
 - Açılış stoğu yalnızca `StockService` üzerinden `opening_stock` hareketi olarak yazılır. Aynı dosyanın ikinci yüklemesinde ürünler mevcut sayıldığı için stok tekrar artmaz.
+- Metin olarak gelen bilimsel gösterimli barkodlar (`8,69E+12`, `8.69E+12`) önizlemede uyarı değil satır hatasıdır; satır aktarılamaz.
+
+### Elle siparişler
+
+- Sipariş listeleme, elle oluşturma ve detay görüntüleme (üye/pazaryeri entegrasyonu olmadan).
+- Sipariş kaydı tek transaction içinde yapılır; her satır için `StockService::record()` ile stok bir kez düşürülür (`reason=order`). Aynı `(channel, external_package_id)` ikinci kez kaydedilemez; stok hareketi de `StockService` idempotency'siyle tekrar yazılmaz.
+- Sipariş iptali ters stok hareketiyle stoğu geri alır (`reason=order_cancel`); ikinci iptal hiçbir şeyi değiştirmez. Paketlenmiş sipariş iptal edilemez. İptalde sipariş satırı `lockForUpdate()` ile kilitlenir ve durum kilitten sonra kontrol edilir.
+- Ürünü silinmiş (`product_id` NULL) satırlar iptalde stok hareketi yazmadan atlanır; sipariş kaybolmaz.
 
 ### Arayüz ve altyapı
 
@@ -52,7 +60,7 @@ Tek mağazalık stok, sipariş ve paketleme uygulaması. Arayüz Türkçe; kod v
 
 ## Henüz yapılmadı
 
-1. aşama tamamlandı: iskelet, giriş, ürün yönetimi, stok hareketleri ve Excel'den ürün aktarımı. Aşağıdakiler `AGENTS.md` planındaki sonraki görevlerdir; bu README'de mevcut özellik sayılmaz:
+1. aşama tamamlandı: iskelet, giriş, ürün yönetimi, stok hareketleri ve Excel'den ürün aktarımı. Elle sipariş oluşturma, siparişte stok düşme ve iptal de tamamlandı. Aşağıdakiler `AGENTS.md` planındaki sonraki görevlerdir; bu README'de mevcut özellik sayılmaz:
 
 - Barkod okutma, barkod etiketi ve paketleme ekranı
 - Video kaydı, arama ve otomatik silme
