@@ -15,6 +15,10 @@
                 <span class="hidden truncate text-sm text-gray-300 sm:block">{{ auth()->user()->name ?? '' }}</span>
             </a>
             <nav aria-label="Ana menü" class="hidden items-center gap-2 md:flex">
+                <a href="{{ route('orders.index') }}"
+                   class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-base font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white {{ request()->routeIs('orders.*') ? 'bg-blue-600' : '' }}">
+                    Siparişler
+                </a>
                 <a href="{{ route('products.index') }}"
                    class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-base font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white {{ request()->routeIs('products.*') ? 'bg-blue-600' : '' }}">
                     Ürünler
@@ -41,6 +45,7 @@
 
     <nav aria-label="Mobil menü" class="fixed inset-x-0 bottom-0 z-10 flex gap-2 bg-gray-900 p-2 md:hidden">
         <a href="{{ route('home') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white">Ana Sayfa</a>
+        <a href="{{ route('orders.index') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white {{ request()->routeIs('orders.*') ? 'border-blue-600 bg-blue-600' : '' }}">Siparişler</a>
         <a href="{{ route('products.index') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white {{ request()->routeIs('products.*') ? 'border-blue-600 bg-blue-600' : '' }}">Ürünler</a>
         <form method="post" action="{{ route('logout') }}" class="m-0 flex flex-1">
             @csrf

@@ -3,9 +3,29 @@
 
     <p class="mb-5 text-base leading-6 text-gray-600">
         Dosya: <strong>{{ $preview['file_name'] }}</strong> —
-        {{ $preview['valid_count'] }} geçerli, {{ $preview['error_count'] }} hatalı satır.
+        {{ $preview['valid_count'] }} geçerli, {{ $preview['error_count'] }} hatalı,
+        {{ $preview['warning_count'] ?? 0 }} uyarılı satır.
         Yalnızca geçerli satırlar aktarılır; hatalı satırlar atlanır.
+        Uyarılı satırlar aktarılabilir.
     </p>
+
+    @if (($preview['warning_count'] ?? 0) > 0)
+        <section aria-labelledby="uyarilar" class="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+            <h2 id="uyarilar" class="m-0 mb-3 text-lg leading-snug font-semibold text-amber-900">Uyarılar ({{ $preview['warning_count'] }})</h2>
+            <p class="m-0 mb-3 text-base leading-6 text-amber-900">Uyarılar aktarımı engellemez; uyarılı satırlar geçerli sayılır.</p>
+            <ul class="m-0 grid list-none gap-2 p-0">
+                @foreach ($preview['rows'] as $row)
+                    @if ($row['valid'] && ($row['warnings'] ?? []) !== [])
+                        <li class="rounded-xl bg-white px-4 py-3 text-base leading-6 text-amber-900">
+                            <strong>Satır {{ $row['row'] }}:</strong>
+                            {{ implode(' ', $row['warnings']) }}
+                            <span class="block break-all text-amber-700">SKU: {{ $row['data']['sku'] !== '' ? $row['data']['sku'] : '—' }}, Ürün adı: {{ $row['data']['name'] !== '' ? $row['data']['name'] : '—' }}</span>
+                        </li>
+                    @endif
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     @if ($preview['error_count'] > 0)
         <section aria-labelledby="hatali-satirlar" class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4">
@@ -56,6 +76,11 @@
                                     <dd class="m-0">{{ $row['data']['opening_stock'] }}</dd>
                                 </div>
                             </dl>
+                            @if (($row['warnings'] ?? []) !== [])
+                                <p class="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-base leading-6 text-amber-900">
+                                    <strong>Uyarı:</strong> {{ implode(' ', $row['warnings']) }}
+                                </p>
+                            @endif
                         </article>
                     @endif
                 @endforeach
@@ -72,6 +97,7 @@
                             <th scope="col" class="border-b border-gray-200 bg-gray-50 px-4 py-3 text-left">Barkod</th>
                             <th scope="col" class="border-b border-gray-200 bg-gray-50 px-4 py-3 text-left">Satış Fiyatı</th>
                             <th scope="col" class="border-b border-gray-200 bg-gray-50 px-4 py-3 text-left">Açılış Stoğu</th>
+                            <th scope="col" class="border-b border-gray-200 bg-gray-50 px-4 py-3 text-left">Uyarı</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -84,6 +110,13 @@
                                     <td class="border-b border-gray-200 px-4 py-3 break-all">{{ $row['data']['barcode'] ?? '—' }}</td>
                                     <td class="border-b border-gray-200 px-4 py-3">{{ number_format((float) $row['data']['sale_price'], 2, ',', '.') }} ₺</td>
                                     <td class="border-b border-gray-200 px-4 py-3">{{ $row['data']['opening_stock'] }}</td>
+                                    <td class="border-b border-gray-200 px-4 py-3">
+                                        @if (($row['warnings'] ?? []) !== [])
+                                            <span class="text-amber-800">{{ implode(' ', $row['warnings']) }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                 </tr>
                             @endif
                         @endforeach

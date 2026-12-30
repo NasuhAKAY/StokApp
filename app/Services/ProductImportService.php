@@ -20,7 +20,12 @@ class ProductImportService
     public function __construct(private readonly StockService $stockService) {}
 
     /**
-     * @return array{file_hash: string, file_name: string, rows: array<int, array<string, mixed>>, valid_rows: array<int, array<string, mixed>>, error_count: int, valid_count: int}
+     * Her satırda `warnings` (uyarı listesi) bulunur; uyarı satırı hatalı
+     * sayılmaz ve aktarılabilir. `warning_count`, en az bir uyarısı olan
+     * <em>geçerli</em> (`valid = errors === []`) satır sayısıdır (hatalı
+     * satırlar sayılmaz; toplam uyarı mesajı sayısı değil).
+     *
+     * @return array{file_hash: string, file_name: string, rows: array<int, array<string, mixed>>, valid_rows: array<int, array<string, mixed>>, error_count: int, valid_count: int, warning_count: int}
      *
      * @throws InvalidArgumentException Dosya okunamazsa veya zorunlu sütunlar yoksa.
      */
@@ -71,7 +76,7 @@ class ProductImportService
 
         foreach ($rawRows as $index => $rawRow) {
             $excelRow = $index + 2; // Başlık satırı 1. satır.
-            [$data, $errors] = $this->validateRow($rawRow, $seenSkus, $seenBarcodes, $existingSkus, $existingBarcodes);
+            [$data, $errors, $warnings] = $this->validateRow($rawRow, $seenSkus, $seenBarcodes, $existingSkus, $existingBarcodes);
 
             $seenSkus[] = $data['sku'] ?? null;
             $seenBarcodes[] = $data['barcode'] ?? null;
@@ -80,6 +85,8 @@ class ProductImportService
                 'row' => $excelRow,
                 'data' => $data,
                 'errors' => $errors,
+                'warnings' => $warnings,
+                // Uyarılar geçerliliği etkilemez; yalnızca hatalar satırı hatalı yapar.
                 'valid' => $errors === [],
             ];
 
@@ -97,6 +104,7 @@ class ProductImportService
             'valid_rows' => $validRows,
             'error_count' => count($rows) - count($validRows),
             'valid_count' => count($validRows),
+            'warning_count' => count(array_filter($rows, fn (array $row) => $row['valid'] && $row['warnings'] !== [])),
         ];
     }
 
@@ -166,11 +174,12 @@ class ProductImportService
      * @param  array<int, string|null>  $seenBarcodes
      * @param  array<int, string>  $existingSkus
      * @param  array<int, string>  $existingBarcodes
-     * @return array{0: array<string, mixed>, 1: array<int, string>}
+     * @return array{0: array<string, mixed>, 1: array<int, string>, 2: array<int, string>}
      */
     private function validateRow(array $row, array $seenSkus, array $seenBarcodes, array $existingSkus, array $existingBarcodes): array
     {
         $errors = [];
+        $warnings = [];
 
         $sku = $this->toText($row['sku'] ?? null);
         if ($sku === '') {
@@ -185,7 +194,12 @@ class ProductImportService
 
         $barcode = $this->toText($row['barcode'] ?? null);
         if ($barcode === '') {
+            // Boş barkod hata değildir: satır aktarılabilir, ancak ürün
+            // barkodla okutulamaz. Uzunluk/mükerrerlik aşağıda hâlâ hatadır.
             $barcode = null;
+            $warnings[] = 'Barkod boş: bu ürün barkodla okutulamaz.';
+        } elseif (preg_match('/^\s*\d+(?:[.,]\d+)?[eE][+-]?\d+\s*$/', $barcode) === 1) {
+            $errors[] = 'Barkod bilimsel gösterim biçiminde: barkod metin olarak girilmeli.';
         } elseif (mb_strlen($barcode) > 100) {
             $errors[] = 'Barkod en fazla 100 karakter olabilir.';
         } elseif (in_array($barcode, $seenBarcodes, true)) {
@@ -231,6 +245,7 @@ class ProductImportService
                 'image_url' => $imageUrl,
             ],
             $errors,
+            $warnings,
         ];
     }
 
