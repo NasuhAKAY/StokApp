@@ -1,32 +1,36 @@
 <?php
 
-// Eşzamanlılık testi için ayrı bir PHP sürecinde, StockService'i bypass
-// ederek hareketi doğrudan ekler, commit'i geciktirir ve çıkmadan önce
-// bir işaret dosyası bırakır (ana süreç bunu görüp record() çağırabilir).
+use App\Services\StockService;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+
+// Eşzamanlılık testi için ayrı bir PHP sürecinde hareketi StockService
+// üzerinden ekler; dış işlem commit'i geciktirir (StockService'in iç
+// transaction'ı savepoint olur) ve çıkmadan önce bir işaret dosyası
+// bırakır (ana süreç bunu görüp record() çağırabilir).
 // Kullanım: php tests/Support/seed_stock_movement.php <product_id> <ref_id> <qty> <reason> <delay_seconds> <marker_path>
 require __DIR__.'/../../vendor/autoload.php';
 
 $app = require __DIR__.'/../../bootstrap/app.php';
 
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
 [, $productId, $refId, $qty, $reason, $delay, $markerPath] = $argv;
 
-Illuminate\Support\Facades\DB::beginTransaction();
+DB::beginTransaction();
 
-Illuminate\Support\Facades\DB::table('stock_movements')->insert([
-    'product_id' => (int) $productId,
-    'qty' => (int) $qty,
-    'reason' => $reason,
-    'ref_type' => 'manual_adjustment',
-    'ref_id' => $refId,
-    'created_at' => now(),
-]);
+$app->make(StockService::class)->record(
+    (int) $productId,
+    (int) $qty,
+    $reason,
+    'manual_adjustment',
+    $refId,
+);
 
 file_put_contents($markerPath, 'inserted');
 
 sleep((int) $delay);
 
-Illuminate\Support\Facades\DB::commit();
+DB::commit();
 
 echo "seeded\n";

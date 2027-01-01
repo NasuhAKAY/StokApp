@@ -50,6 +50,12 @@ Tek mağazalık stok, sipariş ve paketleme uygulaması. Arayüz Türkçe; kod v
 - Sipariş iptali ters stok hareketiyle stoğu geri alır (`reason=order_cancel`); ikinci iptal hiçbir şeyi değiştirmez. Paketlenmiş sipariş iptal edilemez. İptalde sipariş satırı `lockForUpdate()` ile kilitlenir ve durum kilitten sonra kontrol edilir.
 - Ürünü silinmiş (`product_id` NULL) satırlar iptalde stok hareketi yazmadan atlanır; sipariş kaybolmaz.
 
+### Paketleme (USB barkod okuyucu)
+
+- Açık siparişte barkod okutma ekranı: doğru barkod yeşil, yanlış veya fazla barkod kırmızı gösterir ve ses çıkarır.
+- Eşleşme satırdaki barkod anlık görüntüsüne göredir; okutulan adet `scanned_qty` ile izlenir.
+- Tüm adetler okutulmadan "Paketi kapat" aktif olmaz; kapatma stok hareketi yazmaz (stok sipariş kaydında düşmüştür).
+
 ### Arayüz ve altyapı
 
 - Mobil öncelikli, 360, 768 ve 1280 px genişliklerde kontrol edilen arayüz.
@@ -62,7 +68,7 @@ Tek mağazalık stok, sipariş ve paketleme uygulaması. Arayüz Türkçe; kod v
 
 1. aşama tamamlandı: iskelet, giriş, ürün yönetimi, stok hareketleri ve Excel'den ürün aktarımı. Elle sipariş oluşturma, siparişte stok düşme ve iptal de tamamlandı. Aşağıdakiler `AGENTS.md` planındaki sonraki görevlerdir; bu README'de mevcut özellik sayılmaz:
 
-- Barkod okutma, barkod etiketi ve paketleme ekranı
+- Barkod etiketi, kamera ile barkod okutma (ZXing)
 - Video kaydı, arama ve otomatik silme
 - Pazaryeri entegrasyonları: Trendyol (önce okuma, sonra stok gönderme), ardından Hepsiburada ve n11
 - İade ekranı, raporlar, kesinti/komisyon raporu ve yedekleme

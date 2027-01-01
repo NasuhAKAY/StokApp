@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\PackScanService;
 use App\Services\StockService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -154,6 +155,123 @@ class OrderController extends Controller
         return view('orders.show', [
             'order' => $order->load('orderLines.product'),
         ]);
+    }
+
+    public function packSearch(): View
+    {
+        return view('orders.pack-search');
+    }
+
+    public function lookupPack(Request $request): RedirectResponse
+    {
+        $validated = Validator::make($request->all(), [
+            'code' => ['required', 'string', 'max:255'],
+        ])->validate();
+
+        $code = trim((string) $validated['code']);
+
+        $order = Order::query()
+            ->where('external_order_no', $code)
+            ->orWhere('cargo_tracking_no', $code)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($order === null) {
+            return back()
+                ->with('error', 'Bu sipariş ya da kargo numarası bulunamadı: '.$code)
+                ->withInput();
+        }
+
+        return redirect()->route('orders.pack', $order);
+    }
+
+    public function pack(Order $order): View
+    {
+        return view('orders.pack', [
+            'order' => $order->load('orderLines.product'),
+        ]);
+    }
+
+    public function scan(Order $order, Request $request, PackScanService $packScanService): RedirectResponse
+    {
+        $barcode = $request->input('barcode');
+
+        if (! is_string($barcode) || trim($barcode) === '') {
+            return redirect()
+                ->route('orders.pack', $order)
+                ->with('scan_result', ['type' => 'error', 'message' => 'Barkod okunamadı.']);
+        }
+
+        $result = $packScanService->scan($order->id, $barcode);
+
+        return redirect()
+            ->route('orders.pack', $order)
+            ->with('scan_result', $result);
+    }
+
+    public function closePack(Order $order): RedirectResponse
+    {
+        $error = null;
+
+        DB::transaction(function () use ($order, &$error): void {
+            $lockedOrder = Order::query()
+                ->whereKey($order->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($lockedOrder === null) {
+                $error = 'Sipariş bulunamadı.';
+
+                return;
+            }
+
+            if ($lockedOrder->status === Order::STATUS_PACKED) {
+                $error = 'Sipariş zaten paketlendi.';
+
+                return;
+            }
+
+            if ($lockedOrder->status !== Order::STATUS_OPEN) {
+                $error = 'Yalnızca açık sipariş paket kapatılabilir.';
+
+                return;
+            }
+
+            $lines = $lockedOrder->orderLines()->get();
+
+            if ($lines->isEmpty()) {
+                $error = 'Satırı olmayan sipariş paket kapatılamaz.';
+
+                return;
+            }
+
+            if ($lines->contains(fn ($line) => $line->product_id === null)) {
+                $error = 'Eşleştirilmemiş ürünlü sipariş paket kapatılamaz; önce ürünleri eşleştirin.';
+
+                return;
+            }
+
+            $incomplete = $lines->contains(fn ($line) => (int) $line->scanned_qty < (int) $line->qty);
+
+            if ($incomplete) {
+                $error = 'Tüm adetler okutulmadan paket kapatılamaz.';
+
+                return;
+            }
+
+            // Stok, sipariş kaydı sırasında düştü; kapatmada hareket yazılmaz.
+            $lockedOrder->update(['status' => Order::STATUS_PACKED]);
+        });
+
+        if ($error !== null) {
+            return redirect()
+                ->route('orders.pack', $order)
+                ->with('error', $error);
+        }
+
+        return redirect()
+            ->route('orders.show', $order)
+            ->with('success', 'Paket kapatıldı.');
     }
 
     public function cancel(Order $order, StockService $stockService): RedirectResponse

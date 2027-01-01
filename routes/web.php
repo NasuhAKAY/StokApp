@@ -31,6 +31,11 @@ Route::middleware('auth')->group(function () {
     Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/create', [OrderController::class, 'create'])->name('orders.create');
     Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
+    Route::get('orders/pack', [OrderController::class, 'packSearch'])->name('orders.pack.search');
+    Route::post('orders/pack', [OrderController::class, 'lookupPack'])->name('orders.pack.lookup');
+    Route::get('orders/{order}/pack', [OrderController::class, 'pack'])->name('orders.pack');
+    Route::post('orders/{order}/pack/scan', [OrderController::class, 'scan'])->name('orders.pack.scan');
+    Route::post('orders/{order}/pack/close', [OrderController::class, 'closePack'])->name('orders.pack.close');
     Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 

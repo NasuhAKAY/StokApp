@@ -337,3 +337,238 @@
   yeterli); sayısal Excel hücrelerinde `toText()` integral float genişletmesi
   doğru davranış (metin hâli hata).
 - Commit atılmadı; değişiklikler inceleme için bırakıldı.
+
+## 2026-12-30 — Görev 6, Parça 3/4: Paketleme ekranı (USB/klavye barkod)
+
+### Adım 16: Paketleme ekranı ve paket kapatma
+
+- **Plan:** Sunucu taraflı, USB okuyucunun klavye gibi yazmasına dayanan
+  paketleme ekranı. Kamera/ZXing ve video kaydı kapsam dışı (3. aşama).
+  Stok düşme sipariş kaydında yapıldığından kapatmada hareket yazılmaz;
+  kapatma yalnızca `open` siparişi `packed` yapar.
+- **Değişen/yeni dosyalar:**
+  - `app/Http/Controllers/OrderController.php` — `pack()` (görünüm),
+    `scan()` (barkod, sipariş satırı kilidiyle; eşleşme satırdaki
+    barkod anlık görüntüsüne göre, bilinmeyen/fazla barkodda `scanned_qty`
+    değişmeden hata), `closePack()` (kilitli kontrol; her satırda
+    `scanned_qty = qty` değilse engel, barkodsuz satır da kapatmayı engeller).
+  - `routes/web.php` — `orders.pack`, `orders.pack.scan`,
+    `orders.pack.close` (`auth` altında).
+  - `resources/views/orders/pack.blade.php` (yeni) — dar ekranda kart,
+    genişte tablo; doğru/yanlış okutmada yeşil/kırmızı + WebAudio sesi;
+    input odaklı. `resources/views/orders/show.blade.php` — yalnızca açık
+    siparişte "Paketle" bağlantısı.
+  - `tests/Feature/PackingTest.php` (yeni, 12 test).
+- **Komutlar / sonuçlar:**
+  - `docker compose --profile tests run --rm tests vendor/bin/pest --colors=never tests/Feature/PackingTest.php`
+    → **Tests: 12 passed (67 assertions)**.
+  - Tam koşu: `vendor/bin/pest --colors=never` → **Tests: 117 passed
+    (843 assertions)** (önceki 105 + yeni 12).
+- **Not:** 360/768/1280 px tarayıcı kontrolü yapılmadı; kart/tablo ve
+  44 px dokunma hedefi desenine uyuldu. Değişiklikler commit/push
+  edilmedi; inceleme için bırakıldı.
+
+## 2027-01-01 — İnceleme düzeltmeleri (P1/P2/P3)
+
+- **Plan:** Paketleme akışındaki inceleyici bulguları: gerçek
+  `Pack::close()` / `OrderController::closePack()`, Livewire update ucuna
+  `auth`, `OrderController::scan()`'ın `PackScanService`'e bağlanması,
+  görünümdeki N+1 ve yinelenen betik, `PackScanService`'de tekrarlanan
+  barkodlar. Test yazma/çalıştırma bu turda yapılmadı (testçi doğrulayacak).
+- **Değişen dosyalar:**
+  - `app/Providers/AppServiceProvider.php` — `Livewire::setUpdateRoute()`
+    ile update ucuna `auth` eklendi (varsayılan `web` +
+    `RequireLivewireHeaders` korunur; `temporary_file_upload.middleware`
+    yalnızca dosya yüklemesini kapsadığı için kullanılmadı).
+  - `app/Livewire/Orders/Pack.php` — `mount()`'taki `dump()` kaldırıldı,
+    bulunamayan siparişte `abort(404)`; `scan()` `PackScanService`'e
+    delege eder, `refreshState()` ile `complete`/`isOpen`/`hasUnmatched`
+    yeniden hesaplanır; `close()` kilitli doğrulamayla (yalnız `STATUS_OPEN`,
+    satır yok/eşleştirilmemiş/satır `scanned_qty < qty` ise engel) yalnızca
+    `STATUS_PACKED` yapar, stok hareketi yazmaz (stok sipariş kaydında
+    düşer, çift düşme olmaz); `render()` `orderLines.product` ile
+    eager-load eder.
+  - `app/Services/PackScanService.php` — ilk henüz tam okutulmamış
+    (`scanned_qty < qty`) eşleşen satır seçilir; hepsi doluysa fazlalık
+    hatası. Kilit, `STATUS_OPEN` ve yanlış/fazla reddi korundu.
+  - `app/Http/Controllers/OrderController.php` — `scan()` artık
+    `PackScanService->scan($order->id, $request->input('barcode'))` çağırıp
+    `scan_result` flash'lar (önceki sürüm hizmeti çağırmadan hata
+    flash'lıyordu — Adım 16'daki "çalışan scan" notu bu yüzden düzeltilir);
+    `closePack()` eksiklik denetimi `!==` yerine `<` kullanır.
+  - `resources/views/livewire/orders/pack.blade.php` — `Order::find()`
+    kaldırıldı; `render()`'dan gelen `$order` kullanılır. Odak/ses betiği
+    yalnızca burada kaldı.
+  - `resources/views/orders/pack.blade.php` — `</html>` sonrasındaki
+    yinelenen odak/ses betiği kaldırıldı.
+  - `docs/gorev-durumu.md` — `PackingTest.php` 17 `it` bloğuna ulaştı;
+    12 test / 67 assertion ve tam uygulama 117 / 843 sayıları artık ilk
+    sürüme ait olarak işaretlendi, yeni koşu testçi tarafından yapılacak.
+- **Komutlar / sonuçlar:**
+  - `rg -c '^\s*it\(' tests/Feature/PackingTest.php` → `17`.
+  - `git status --short` — aşağıdaki hata ayıklama/araç dosyaları
+    izlenmemiş olarak listelendi; **commit atmadan önce silinmeleri
+    gerekir**: `tests/Feature/DebugPack.php`, `tests/Feature/DebugRoute.php`,
+    `tests/Feature/debug_mount.php`, `tests/Support/debug_concurrent.php`,
+    `dump_html.php`, `compile_test.blade.php`, `run_pest.ps1`,
+    `stokapp_test`, kök `*.txt` dökümleri (`debug_*.txt`, `pest_*.txt`) ve
+    `CUsersNasuh…` adında dosyalar. Bu dosyalar bu turda silinmedi.
+  - `php -l` (`AppServiceProvider.php`, `Pack.php`, `PackScanService.php`,
+    `OrderController.php`) → 4 dosyada da sözdizimi hatası yok.
+    `rg dump\( app/ resources/views/ routes/` → sonuç yok. Test
+    yazılmadı/koşulmadı; doğrulama testçiye bırakıldı.
+- **Notlar:**
+  - `tests/Support/seed_stock_movement.php` doğrudan `DB::table`
+    yazımı kasıtlı: eşzamanlılık simülasyonunda gecikmeli commit ancak
+    ham insert ile yapılabilir (`StockService` kendi transaction'ını
+    hemen commit eder). Üretim stok girişi hâlâ yalnızca
+    `StockService` üzerinden.
+  - Değişiklikler commit/push edilmedi; inceleme için bırakıldı.
+
+## 2027-01-01 — P1–P3 düzeltmelerinin bağımsız doğrulaması (testçi)
+
+### Plan
+- Uygulama kodu değiştirilmeden, `tests/Feature/PackVerificationTest.php`
+  ile zorunlu 1–7 doğrulaması yazılır; `tests/Support/seed_stock_movement.php`
+  kullanılmaz, canlı pazaryeri API'si çağrılmaz, test DB'si PostgreSQL
+  (`phpunit.xml`: `db-test` / `stokapp_test`).
+- Kapatmanın stok düşürüp düşürmediği `StockService` üzerinden kanıtlanır;
+  düşürmüyorsa testler gevşetilmez, bulgu dosya/satır/çıktıyla raporlanır.
+- 360 / 768 / 1280 px tarayıcı kontrolleri bu turda yapılmadı.
+
+### Değişen dosyalar
+- `tests/Feature/PackVerificationTest.php` (yeni, 12 `it`): 1a/1b/1c
+  Livewire `close()`; 2 `complete` yenileme; 3 misafir (Livewire update
+  ucuna ham POST + HTTP rotalar); 4 olmayan `order_id` → 404; 5 aynı
+  barkodlu iki satır (`PackScanService` + Livewire); 6 HTTP `scan()`;
+  7 HTTP `closePack()`. Yardımcı: `packVerifyOrder()` (benzersiz ad).
+- `docs/islem-gunlugu.md` (bu bölüm).
+
+### Komutlar / sonuçlar
+- `docker compose --profile tests run --rm tests php vendor/bin/pest --colors=never tests/Feature/PackVerificationTest.php`
+  → `Tests: 2 failed, 10 passed (50 assertions)`. Düzeltmeden önce
+  5 başarısızdı; test-only hatalar düzeltildi (`guest()` →
+  `actingAsGuest()`; aynı barkodlu tek `Product`; 404 için `assertStatus(404)` /
+  `HttpException` yakalama). Kalan 2 başarısızlık gerçek bulgu:
+  - `PackVerificationTest.php:62` — `Failed asserting that 10 is identical to 8.`
+    (1a: kapatmada stok düşülmüyor; stok 10 kalıyor.)
+  - `PackVerificationTest.php:120` — `Failed asserting that 0 is identical to 1.`
+    (1c: kapatmada `reason='order'` hareketi hiç yazılmıyor.)
+- `docker compose --profile tests run --rm tests` (tam koşu)
+  → `Tests: 12 failed, 122 passed (865 assertions)`, `Duration: 53.31s`.
+  `PackVerificationTest.php` dışındaki 10 başarısızlık `tests/Feature/PackingTest.php`
+  içindeki önceden var olan test hatalarıdır (uygulama koduna dokunulmadı):
+  - `PackingTest.php:44` — `scanComponent(): Return value must be of type Testable,
+    Livewire\Features\SupportTesting\Testable returned` (8 test).
+  - `PackingTest.php:52` — `Call to undefined method ...::guest()`.
+  - `PackingTest.php:266` — `data-component="orders.pack"` beklentisi HTML'de yok.
+
+### Bulgu: kapatma stok düşürmüyor
+- `Pack::close()` (`app/Livewire/Orders/Pack.php:95-96`) yalnızca
+  `STATUS_PACKED` yapar; `OrderController::closePack()`
+  (`app/Http/Controllers/OrderController.php:262-263`) aynı davranışta.
+  Stok düşümü `OrderController::store()` içinde
+  (`OrderController.php:126-132`, `StockService::record(..., 'order', 'order', ...)`)
+  sipariş kaydında yapılır; kod yorumu da bunu açıkça belirtir.
+  Dolayısıyla zorunlu 1a/1c beklentisi (kapatmada düşüm) mevcut tasarımla
+  çelişiyor; testler kanıt olarak başarısız bırakıldı. Çift düşme riski
+  tasarım gereği yok — ancak kapatma anında stok düşmesi isteniyorsa
+  `store()`'daki düşüm kaldırılmalı ve kapatmaya taşınmalıdır.
+- Misafir kilidi, 404, `complete` yenileme, aynı barkodlu satır geçişi,
+  HTTP `scan()` ve HTTP `closePack()` eksik/tam denetimleri doğrulandı
+  (10 geçen doğrulama testi).
+- Değişiklikler commit atılmadı; inceleme için bırakıldı.
+
+## 2027-01-01 — Test düzeltmeleri (yalnızca test dosyaları)
+
+### Plan
+- Uygulama kodu (`app/`, `routes/`, `resources/`) değiştirilmez; yalnızca
+  test yardımcıları ve yanlış kapatma/stok beklentileri düzeltilir.
+- Kapatmanın stok düşürmediği tasarım korunur: düşüm
+  `OrderController::store()` içindedir; `close()` yalnızca `STATUS_PACKED`
+  yapar. Testler bu tasarımın kanıtı olarak yazılır, gevşetilmez.
+
+### Değişen dosyalar
+- `tests/Feature/PackingTest.php`: `Testable` sınıfı
+  (`Livewire\Features\SupportTesting\Testable`) import edildi; `guest()`
+  yerine `actingAsGuest()` kullanıldı; Livewire 4 render beklentisi
+  `data-component="orders.pack"` yerine gerçek çıktıyla uyumlu
+  `wire:name="orders.pack"`, `wire:id="..."`, `id="barcode"`,
+  `wire:model="barcode"` ve `Paketi Kapat` kontrollerine çevrildi.
+- `tests/Feature/PackVerificationTest.php`: Livewire `close()` ve çift
+  kapatma testleri, kapatmanın yeni `reason='order'` hareketi yazmadığı,
+  stok sayacını koruduğu ve `STATUS_PACKED` kaldığı şekilde yeniden
+  yazıldı; seed kullanımına dair yorum güncellendi.
+- `tests/Support/seed_stock_movement.php`: Ham `DB::table(...)->insert`
+  yerine `StockService::record()` kullanılır. Dış transaction içinde
+  çalıştırıldığı için iç transaction savepoint olur; marker dosyası ve
+  `sleep` ile gecikmeli commit davranışı korunur.
+
+### Çalıştırılan komutlar ve sonuçları
+- `php -l tests/Feature/PackingTest.php` — sözdizimi hatası yok.
+- `php -l tests/Feature/PackVerificationTest.php` — sözdizimi hatası yok.
+- `php -l tests/Support/seed_stock_movement.php` — sözdizimi hatası yok.
+- `docker compose --profile tests run --rm tests php vendor/bin/pest
+  --colors=never tests/Feature/PackingTest.php
+  tests/Feature/PackVerificationTest.php` — 29 test geçti
+  (PackingTest + PackVerificationTest).
+- `docker compose --profile tests run --rm tests php vendor/bin/pest
+  --colors=never tests/Feature/StockServiceOuterTransactionTest.php` —
+  2 test geçti (11 assertion), seed değişikliğinden etkilenmediği doğrulandı.
+- Değişiklikler commit/push edilmedi; inceleme için bırakıldı.
+
+## 2027-01-01 — Bağımsız doğrulama (testçi, tam suite)
+
+- **Komut:** `docker compose --profile tests run --rm tests php vendor/bin/pest --colors=never` (tam suite; `tests` servisinin varsayılan komutu `--colors=always` olduğundan komut override ile `colors=never` kullanıldı).
+- **Sonuç:** `Tests: 134 passed (913 assertions)`, `Duration: 53.62s`, çıkış kodu 0. Başarısızlık kalmadı; `PackingTest` (17 `it`), `PackVerificationTest` (12 `it`) ve `StockServiceOuterTransactionTest` (2 `it`) PASS olarak görüldü — geliştiricinin "hedefli 29 + outer 2" iddiası bağımsız koşuda teyit edildi.
+- **Uygulama kodu değiştirilmedi**, test dosyalarına düzeltme gerekmedi (gerçek hata yoktu), commit atılmadı. 360 / 768 / 1280 px tarayıcı kontrolleri bu turda yapılmadı.
+
+## 2027-01-01 — Temizlik ve doküman eşitlemesi (kapanış)
+
+### Plan
+- Uygulama kodu (`app/`, `routes/`, `resources/`) değiştirilmez; testler
+  çalıştırılmaz (testçi ajan yapacak). Yalnızca debug/araç dosyaları
+  silinir, `.gitignore` düzeltilir ve `docs/gorev-durumu.md` bağımsız
+  doğrulama sonucuna eşitlenir.
+
+### Silinen dosyalar (19) — kanıt: hiçbiri izlenmiyor
+- `git ls-files --error-unmatch ...` ile kontrol edildi; listelenen
+  dosyaların hiçbiri git'te izlenmiyordu (hepsi `??` untracked idi).
+  `stokapp_test` SQLite dosyası, `dump_html.php` / `run_pest.ps1` /
+  `compile_test.blade.php` araçları, `tests/Feature/DebugPack.php`,
+  `tests/Feature/DebugRoute.php`, `tests/Feature/debug_mount.php`,
+  `tests/Support/debug_concurrent.php`, kökteki `pest_*.txt` (6),
+  `debug_*.txt` (3) dökümleri ve `UsersNasuh` / `Users?Nasuh` geçen
+  2 garip isimli kök dosyası silindi. Gerçek proje dosyalarına
+  (`PackingTest.php`, `PackVerificationTest.php`, `seed_stock_movement.php`
+  vb.) dokunulmadı.
+
+### `.gitignore`
+- `git ls-files '*.txt'` → izlenen gerçek txt: `public/robots.txt`.
+  Bu yüzden genel `*.txt` kuralı eklenmedi; yerine köke özgü
+  `/pest_*.txt`, `/debug_*.txt`, `*UsersNasuh*`, `*Users?Nasuh*`,
+  `Debug*.php`, `debug_*.php`, `dump_html.php`, `run_pest.ps1`,
+  `compile_test.blade.php`, `stokapp_test` eklendi.
+- `git check-ignore -v` ile eklenen desenlerin dosyaları yakaladığı
+  doğrulandı.
+
+### `docs/gorev-durumu.md`
+- Test tablosuna `PackVerificationTest` (12 `it`) ve
+  `StockServiceOuterTransactionTest` (2 `it`) satırları eklendi;
+  `PackingTest` 17 `it` olarak bırakıldı, hedefli 29 test ve
+  **134 passed (913 assertions)** bağımsız doğrulama sonucu yazıldı.
+- "testçi koşusu bekleniyor" ve "117 passed, 843 assertions" ifadeleri
+  kaldırıldı (stok düşme açıklaması değiştirilmedi).
+
+### Sonuç
+- Silme sonrası `git status --short`: debug/araç dosyası kalmadı;
+  yalnızca önceki P1–P3 işine ait değişiklikler ve bu turda
+  `.gitignore` + `docs/islem-gunlugu.md` güncellemesi görünür.
+- Test çalıştırılmadı (istek üzerine); commit/push yapılmadı.
+
+## 2027-01-01 — Son bağımsız doğrulama (testçi, tam suite)
+
+- **Komut:** `docker compose --profile tests run --rm tests php vendor/bin/pest --colors=never` (tam suite).
+- **Sonuç:** `Tests: 134 passed (913 assertions)`, `Duration: 51.32s`, çıkış kodu 0. Başarısızlık kalmadı; 10 suite'in tamamı PASS (`PackingTest`, `PackVerificationTest`, `StockServiceOuterTransactionTest` dahil).
+- `git status --short`: debug/araç dosyası kalmadı — `dump_html.php`, `*.txt` dökümleri, `Debug*.php`, `debug_*.php`, `run_pest.ps1`, `compile_test.blade.php` ve garip isimli kök dosyalar listede yok. Yalnızca P1–P3 değişikliği + `.gitignore` + bu günlük kaydı görünür.
+- Kod ve test dosyası değiştirilmedi; commit atılmadı. 360 / 768 / 1280 px tarayıcı kontrolleri bu turda yapılmadı.

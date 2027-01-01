@@ -40,6 +40,10 @@
     </dl>
 
     @if ($order->status === \App\Models\Order::STATUS_OPEN)
+        <p class="mb-6">
+            <a href="{{ route('orders.pack', $order) }}" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-3 text-base font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-800 sm:w-auto">Paketle</a>
+        </p>
+
         <form method="POST" action="{{ route('orders.cancel', $order) }}" class="mb-6">
             @csrf
             <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-base font-bold text-red-800 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-red-600 sm:w-auto">Siparişi İptal Et</button>

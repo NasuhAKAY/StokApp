@@ -19,6 +19,10 @@
                    class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-base font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white {{ request()->routeIs('orders.*') ? 'bg-blue-600' : '' }}">
                     Siparişler
                 </a>
+                <a href="{{ route('orders.pack.search') }}"
+                   class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-base font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white {{ request()->routeIs('orders.pack*') ? 'bg-blue-600' : '' }}">
+                    Paketle
+                </a>
                 <a href="{{ route('products.index') }}"
                    class="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-base font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white {{ request()->routeIs('products.*') ? 'bg-blue-600' : '' }}">
                     Ürünler
@@ -44,13 +48,21 @@
     </main>
 
     <nav aria-label="Mobil menü" class="fixed inset-x-0 bottom-0 z-10 flex gap-2 bg-gray-900 p-2 md:hidden">
-        <a href="{{ route('home') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white">Ana Sayfa</a>
-        <a href="{{ route('orders.index') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white {{ request()->routeIs('orders.*') ? 'border-blue-600 bg-blue-600' : '' }}">Siparişler</a>
+        <a href="{{ route('orders.index') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white {{ request()->routeIs('orders.*') && ! request()->routeIs('orders.pack*') ? 'border-blue-600 bg-blue-600' : '' }}">Siparişler</a>
+        <a href="{{ route('orders.pack.search') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white {{ request()->routeIs('orders.pack*') ? 'border-blue-600 bg-blue-600' : '' }}">Paketle</a>
         <a href="{{ route('products.index') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white {{ request()->routeIs('products.*') ? 'border-blue-600 bg-blue-600' : '' }}">Ürünler</a>
-        <form method="post" action="{{ route('logout') }}" class="m-0 flex flex-1">
-            @csrf
-            <button type="submit" class="min-h-11 w-full cursor-pointer rounded-xl border border-gray-600 text-base font-semibold text-white">Çıkış Yap</button>
-        </form>
+        <details class="relative flex-1">
+            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white [&::-webkit-details-marker]:hidden">Diğer</summary>
+            <div class="absolute inset-x-0 bottom-full mb-2 flex flex-col gap-2 rounded-2xl bg-gray-900 p-2 shadow-xl">
+                <a href="{{ route('home') }}" class="flex min-h-11 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white">Ana Sayfa</a>
+                <a href="{{ route('orders.create') }}" class="flex min-h-11 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white">Yeni Sipariş</a>
+                <a href="{{ route('products.import.index') }}" class="flex min-h-11 items-center justify-center rounded-xl border border-gray-600 text-base font-semibold text-white">Ürün Aktar</a>
+                <form method="post" action="{{ route('logout') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="min-h-11 w-full cursor-pointer rounded-xl border border-gray-600 text-base font-semibold text-white">Çıkış Yap</button>
+                </form>
+            </div>
+        </details>
     </nav>
 </body>
 </html>

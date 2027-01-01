@@ -26,3 +26,15 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+# Debug / araç dökümleri (izlenen gerçek public/robots.txt hariç;
+# *.txt genel kuralı kullanılmaz, yalnız kökteki döküm desenleri)
+/pest_*.txt
+/debug_*.txt
+*UsersNasuh*
+*Users?Nasuh*
+Debug*.php
+debug_*.php
+dump_html.php
+run_pest.ps1
+compile_test.blade.php
+stokapp_test
